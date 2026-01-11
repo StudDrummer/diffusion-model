@@ -125,3 +125,67 @@ epsilon_theta: Float[torch.Tensor, "1 28 28"] = model(x_1, 1, epsilon_0, error_s
 x_0_hat: Float[torch.Tensor, "1 28 28"] = 1 / np.sqrt(alpha_1) * (x_1 - (1 - alpha_1) / np.sqrt(1 - alpha_bar_1) * epsilon_theta) + sigma_1 * z_1
 
 show_grid([ x_0, x_0_hat], title="Original x_0 (left) v. Recovered x_0 (right)")
+
+
+
+#hyperparams for the diffusion model
+
+T: int = 50 # number of steps
+betas: Float[np.ndarray, "T"] = torch.linspace (1e-4, 1e-1, T)
+alphas: Float[np.ndarray, "T"] = 1 - betas
+alpha_bars: Float[torch.Tensor, "T"] = torch.Tensor(np.cumprod(alphas))
+sigmas: Float[torch.Tensor, "T"] = torch.sqrt(betas)
+
+#general training
+
+N_EPOCHS: int = 5
+LOGGING_STEPS: int = 5
+
+#setting up PixelCNN model
+
+config = {
+    'data': {
+        'image_size': 28,
+    },
+    'model': {
+        'type': "simple",
+        'in_channels': 1,
+        'out_ch': 1,
+        'ch': 128,
+        'ch_mult': [1, 2, 2,],
+        'num_res_blocks': 2,
+        'attn_resolutions': [1, ],
+        'dropout': 0.1,
+        'resamp_with_conv': True,
+    },
+    'diffusion': {
+        'num_diffusion_timesteps': T,
+    },
+    'runner' : {
+        'n_epochs' : N_EPOCHS,
+        'logging_steps' : LOGGING_STEPS,
+    }
+}
+
+
+def dict2namespace(config):
+    namespace = argparse.Namespace
+    for key, value in config.items():
+        if isinstance(value, dict):
+            new_value = dict2namespace(value)
+        else:
+            new_value = value
+        setattr(namespace, key, new_value)
+    return namespace
+config = dict2namespace(config)
+
+#creating the diffusion model
+
+from model import Model
+model = Model(config)
+optimizer = torch.optim.Adam(model.parameter(), lr=2e-4)
+
+
+# now we can start the training loop 
+
+
